@@ -32,25 +32,37 @@ interface ControlsPanelProps {
 
   canExport: boolean;
   onOpenExport: () => void;
+
+  /** Fecha a gaveta de controles no celular; ignorado no desktop. */
+  onCloseMobilePanel: () => void;
 }
 
 export default function ControlsPanel(props: ControlsPanelProps) {
   const totalInputImages = 1 + props.referenceImages.length;
 
   return (
-    <aside className="flex h-full w-[380px] shrink-0 flex-col gap-6 overflow-y-auto border-r border-neutral-200 bg-neutral-50 p-4">
-      <header>
-        <h1 className="text-base font-semibold text-neutral-900">Redesign de Interiores com IA</h1>
-        <p className="text-xs text-neutral-500">
-          Envie uma foto do ambiente, descreva as mudanças e gere o redesenho.
-        </p>
+    <aside className="flex h-full w-full shrink-0 flex-col gap-6 overflow-y-auto border-neutral-200 bg-neutral-50 p-4 md:w-[380px] md:border-r">
+      <header className="flex items-start justify-between gap-2">
+        <div>
+          <h1 className="text-base font-semibold text-neutral-900">Redesign de Interiores com IA</h1>
+          <p className="text-xs text-neutral-500">
+            Envie uma foto do ambiente, descreva as mudanças e gere o redesenho.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={props.onCloseMobilePanel}
+          className="shrink-0 rounded-md border border-neutral-300 px-3 py-1.5 text-xs font-medium text-neutral-700 md:hidden"
+        >
+          Ver imagem
+        </button>
       </header>
 
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-semibold text-neutral-800">1. Imagem base</h2>
         <Dropzone
-          label="Arraste uma foto do ambiente ou render"
-          hint="JPG, PNG ou WEBP — redimensionamos automaticamente se passar de 7MB"
+          label="Toque para escolher, ou arraste uma foto do ambiente"
+          hint="JPG, PNG ou WEBP — imagens grandes são reduzidas automaticamente"
           onFile={props.onBaseImageFile}
           previewUrl={props.baseImage?.dataUrl}
         />

@@ -67,6 +67,10 @@ export default function Home() {
   const [pendingShape, setPendingShape] = useState<AnnotationShape | null>(null);
   const [pendingAnchor, setPendingAnchor] = useState<{ x: number; y: number } | null>(null);
 
+  // No celular o painel de controles é uma gaveta; começa aberto para o usuário
+  // ver a Etapa 1. No desktop essa flag é ignorada (o painel é sempre visível).
+  const [panelOpen, setPanelOpen] = useState(true);
+
   const [exportOpen, setExportOpen] = useState(false);
   const [isRenderingHighRes, setIsRenderingHighRes] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -166,6 +170,8 @@ export default function Home() {
   // --- Etapa 4: gerar --------------------------------------------------------
   async function handleGenerate() {
     if (!currentVersion) return;
+    // No celular, revela o canvas para o usuário acompanhar o resultado.
+    setPanelOpen(false);
     startLoading("Gerando redesenho em 2K…");
     try {
       const prompt = buildGenerationPrompt({
@@ -369,11 +375,18 @@ export default function Home() {
   const canExport = useMemo(() => !!currentVersion && !loading, [currentVersion, loading]);
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-white text-neutral-900">
+    // h-dvh (não h-screen) para a barra de endereço do navegador móvel não cortar a interface.
+    <div className="flex h-dvh w-screen flex-col overflow-hidden bg-white text-neutral-900">
       <StatusBanner loading={loading} loadingMessage={loadingMessage} error={error} onDismissError={() => setError(null)} />
 
       <div className="flex min-h-0 flex-1">
-        <ControlsPanel
+        {/* No celular o painel vira uma gaveta sobreposta; no desktop é a coluna fixa da esquerda. */}
+        <div
+          className={`${
+            panelOpen ? "flex" : "hidden"
+          } absolute inset-0 z-20 bg-white md:static md:z-auto md:flex md:w-auto md:bg-transparent`}
+        >
+          <ControlsPanel
           baseImage={state.baseImage}
           onBaseImageFile={handleBaseImageFile}
           instructions={state.instructions}
@@ -394,9 +407,11 @@ export default function Home() {
           canGenerate={canGenerate}
           isGenerating={loading}
           onGenerate={handleGenerate}
-          canExport={canExport}
-          onOpenExport={() => setExportOpen(true)}
-        />
+            canExport={canExport}
+            onOpenExport={() => setExportOpen(true)}
+            onCloseMobilePanel={() => setPanelOpen(false)}
+          />
+        </div>
 
         <main className="flex min-h-0 flex-1 flex-col">
           <Toolbar
@@ -407,6 +422,7 @@ export default function Home() {
             zoom={zoom}
             onFitToScreen={() => setFitToken((t) => t + 1)}
             disabled={!currentVersion || loading}
+            onOpenMobilePanel={() => setPanelOpen(true)}
           />
 
           <div ref={canvasWrapRef} className="relative min-h-0 flex-1">

@@ -52,6 +52,18 @@ Tela única: painel de controles à esquerda (380px) e canvas à direita.
    e sempre preserva geometria, ponto de fuga e iluminação.
 4. **Gerar** — chama o Gemini em resolução de trabalho (2K).
 
+### No celular
+
+A interface é responsiva e a marcação funciona por toque:
+
+- O painel de controles vira uma gaveta — botão **"Ajustes"** abre, **"Ver imagem"**
+  fecha. Ao gerar, ele fecha sozinho para revelar o resultado.
+- **Um dedo** desenha (ou arrasta a imagem, na ferramenta "Mover").
+- **Dois dedos** dão zoom e movem a imagem, em qualquer ferramenta.
+- No laço, use o botão **"Fechar marcação"** (o duplo clique do desktop é
+  impraticável no toque).
+- Tocar na área de upload abre a câmera ou a galeria do aparelho.
+
 ### Correção por marcação
 
 Sobre a imagem gerada, use pincel, retângulo ou laço poligonal para marcar

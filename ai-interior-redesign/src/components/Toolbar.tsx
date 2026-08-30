@@ -10,6 +10,9 @@ interface ToolbarProps {
   zoom: number;
   onFitToScreen: () => void;
   disabled?: boolean;
+
+  /** Reabre a gaveta de controles no celular; ignorado no desktop. */
+  onOpenMobilePanel: () => void;
 }
 
 const TOOLS: { id: ToolMode; label: string; title: string }[] = [
@@ -27,9 +30,18 @@ export default function Toolbar({
   zoom,
   onFitToScreen,
   disabled,
+  onOpenMobilePanel,
 }: ToolbarProps) {
   return (
-    <div className="flex flex-wrap items-center gap-3 border-b border-neutral-200 bg-white px-4 py-2">
+    <div className="flex flex-wrap items-center gap-2 border-b border-neutral-200 bg-white px-3 py-2 md:gap-3 md:px-4">
+      <button
+        type="button"
+        onClick={onOpenMobilePanel}
+        className="rounded-md border border-neutral-300 px-3 py-1.5 text-xs font-medium text-neutral-700 md:hidden"
+      >
+        Ajustes
+      </button>
+
       <div className="flex gap-1 rounded-md border border-neutral-200 p-0.5">
         {TOOLS.map((t) => (
           <button
@@ -72,7 +84,9 @@ export default function Toolbar({
         >
           Ajustar à tela
         </button>
-        <span className="hidden text-neutral-400 md:inline">Scroll: zoom · Espaço+arrastar: mover</span>
+        <span className="hidden text-neutral-400 lg:inline">
+          Scroll: zoom · Espaço+arrastar: mover · No celular: dois dedos
+        </span>
       </div>
     </div>
   );

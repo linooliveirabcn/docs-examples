@@ -16,6 +16,14 @@ interface Point {
   y: number;
 }
 
+function distanceBetween(a: Point, b: Point): number {
+  return Math.hypot(b.x - a.x, b.y - a.y);
+}
+
+function midpointOf(a: Point, b: Point): Point {
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+}
+
 interface CanvasStageProps {
   imageDataUrl: string;
   imageWidth: number;
@@ -55,6 +63,10 @@ export default function CanvasStage({
   const [rectCurrent, setRectCurrent] = useState<Point | null>(null);
   const [lassoPoints, setLassoPoints] = useState<number[]>([]);
   const [lassoCursor, setLassoCursor] = useState<Point | null>(null);
+
+  // Estado do gesto de pinça (dois dedos): distância e centro do gesto anterior.
+  const pinchDistRef = useRef<number | null>(null);
+  const pinchCenterRef = useRef<Point | null>(null);
 
   const isDrawingTool = tool === "brush" || tool === "rect" || tool === "lasso";
   const canDraw = isDrawingTool && !disabled && !pendingShape && !isSpaceDown;
@@ -254,11 +266,80 @@ export default function CanvasStage({
     }
   };
 
-  const handleDblClick = () => {
+  const closeLasso = () => {
     if (tool === "lasso" && lassoPoints.length >= 6) {
       const shape: AnnotationShape = { type: "lasso", points: lassoPoints };
       finishShape(shape, { x: lassoPoints[lassoPoints.length - 2], y: lassoPoints[lassoPoints.length - 1] });
     }
+  };
+
+  // --- Toque -----------------------------------------------------------------
+  // Um dedo desenha (ou arrasta, na ferramenta "Mover"); dois dedos sempre
+  // fazem zoom/pan por pinça, qualquer que seja a ferramenta ativa.
+
+  const cancelInProgressDrawing = () => {
+    setBrushPoints(null);
+    setRectStart(null);
+    setRectCurrent(null);
+  };
+
+  const touchPointsOf = (evt: TouchEvent): Point[] => {
+    const stage = stageRef.current;
+    if (!stage) return [];
+    const rect = stage.container().getBoundingClientRect();
+    return Array.from(evt.touches).map((t) => ({
+      x: t.clientX - rect.left,
+      y: t.clientY - rect.top,
+    }));
+  };
+
+  const handleTouchStart = (e: KonvaEventObject<TouchEvent>) => {
+    if (e.evt.touches.length >= 2) {
+      cancelInProgressDrawing();
+      return;
+    }
+    handleMouseDown();
+  };
+
+  const handleTouchMove = (e: KonvaEventObject<TouchEvent>) => {
+    if (e.evt.touches.length >= 2) {
+      e.evt.preventDefault();
+      cancelInProgressDrawing();
+
+      const [p1, p2] = touchPointsOf(e.evt);
+      if (!p1 || !p2) return;
+
+      const newCenter = midpointOf(p1, p2);
+      const dist = distanceBetween(p1, p2);
+      const lastDist = pinchDistRef.current;
+      const lastCenter = pinchCenterRef.current;
+
+      if (lastDist && lastCenter && lastDist > 0) {
+        const newScale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale * (dist / lastDist)));
+        // Mantém sob os dedos o mesmo ponto da imagem que estava sob o centro anterior.
+        const anchor = { x: (lastCenter.x - pos.x) / scale, y: (lastCenter.y - pos.y) / scale };
+        setScale(newScale);
+        setPos({ x: newCenter.x - anchor.x * newScale, y: newCenter.y - anchor.y * newScale });
+      }
+
+      pinchDistRef.current = dist;
+      pinchCenterRef.current = newCenter;
+      return;
+    }
+    handleMouseMove();
+  };
+
+  const handleTouchEnd = (e: KonvaEventObject<TouchEvent>) => {
+    // Só finaliza quando o último dedo sai da tela.
+    if (e.evt.touches.length > 0) return;
+
+    const wasPinching = pinchDistRef.current !== null;
+    pinchDistRef.current = null;
+    pinchCenterRef.current = null;
+
+    // Ao fim de uma pinça não há traço a fechar — o desenho já foi cancelado.
+    if (wasPinching) return;
+    handleMouseUp();
   };
 
   const stageDraggable = tool === "pan" || isSpaceDown;
@@ -267,8 +348,13 @@ export default function CanvasStage({
   if (stageDraggable) cursor = "grab";
   else if (canDraw) cursor = "crosshair";
 
+  // touch-none impede o navegador de rolar/dar zoom na página durante os gestos no canvas.
   return (
-    <div ref={containerRef} className="relative h-full w-full overflow-hidden bg-neutral-100" style={{ cursor }}>
+    <div
+      ref={containerRef}
+      className="relative h-full w-full touch-none overflow-hidden bg-neutral-100"
+      style={{ cursor }}
+    >
       <Stage
         ref={stageRef}
         width={stageSize.width || 1}
@@ -287,7 +373,10 @@ export default function CanvasStage({
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
-        onDblClick={handleDblClick}
+        onDblClick={closeLasso}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
       >
         <Layer listening={false}>
           {imageObj && <KonvaImage image={imageObj} width={imageWidth} height={imageHeight} listening={false} />}
@@ -360,8 +449,26 @@ export default function CanvasStage({
       </Stage>
 
       {tool === "lasso" && lassoPoints.length > 0 && (
-        <div className="pointer-events-none absolute bottom-3 left-3 rounded bg-black/70 px-2 py-1 text-xs text-white">
-          Duplo clique para fechar a marcação ({lassoPoints.length / 2} pontos)
+        <div className="absolute bottom-3 left-3 flex items-center gap-2 rounded-lg bg-black/75 px-2 py-1.5 text-xs text-white">
+          <span>{lassoPoints.length / 2} ponto(s)</span>
+          <button
+            type="button"
+            onClick={closeLasso}
+            disabled={lassoPoints.length < 6}
+            className="rounded bg-white px-2 py-1 font-medium text-neutral-900 disabled:opacity-40"
+          >
+            Fechar marcação
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setLassoPoints([]);
+              setLassoCursor(null);
+            }}
+            className="rounded px-1.5 py-1 underline"
+          >
+            limpar
+          </button>
         </div>
       )}
     </div>
