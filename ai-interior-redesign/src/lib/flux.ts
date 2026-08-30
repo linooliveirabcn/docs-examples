@@ -12,7 +12,14 @@ export interface FluxResult {
 }
 
 const POLL_INTERVAL_MS = 1000;
-const TIMEOUT_MS = 120_000;
+
+// Padrão de 120s (local / servidor próprio). Em hospedagem serverless o processo é
+// morto pela plataforma antes disso, então reduza via FLUX_TIMEOUT_MS para o usuário
+// receber uma mensagem clara em vez de uma queda seca — ex.: 55000 na Vercel gratuita.
+function getTimeoutMs(): number {
+  const parsed = Number(process.env.FLUX_TIMEOUT_MS);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 120_000;
+}
 
 interface FluxPollResponse {
   status?: string;
@@ -62,8 +69,9 @@ export async function callFluxFill(opts: FluxFillOptions): Promise<FluxResult> {
     throw new Error("O Flux Fill não retornou uma polling_url para acompanhar o resultado.");
   }
 
+  const timeoutMs = getTimeoutMs();
   const startedAt = Date.now();
-  while (Date.now() - startedAt < TIMEOUT_MS) {
+  while (Date.now() - startedAt < timeoutMs) {
     await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS));
 
     let pollResponse: Response;
@@ -98,5 +106,7 @@ export async function callFluxFill(opts: FluxFillOptions): Promise<FluxResult> {
     // "Pending" / "Processing": continua fazendo polling.
   }
 
-  throw new Error("Tempo limite (120s) excedido aguardando o resultado do Flux Fill.");
+  throw new Error(
+    `Tempo limite (${Math.round(timeoutMs / 1000)}s) excedido aguardando o resultado do Flux Fill. Tente novamente ou marque uma área menor.`
+  );
 }

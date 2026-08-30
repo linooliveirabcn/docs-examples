@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { callGeminiImage } from "@/lib/gemini";
 
 export const runtime = "nodejs";
+// Geração de imagem leva bem mais que o padrão de 10s de plataformas serverless.
+// 60s é o teto do plano gratuito da Vercel; planos pagos aceitam até 300.
+export const maxDuration = 60;
 
 interface GenerateRequestBody {
   images: { mimeType: string; base64: string }[];

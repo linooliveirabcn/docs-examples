@@ -1,6 +1,11 @@
 "use client";
 
-export const MAX_UPLOAD_BYTES = 7 * 1024 * 1024;
+// O Gemini aceita até 7MB por imagem, mas hospedagens serverless limitam o tamanho
+// do corpo da requisição (4,5MB na Vercel) — e o base64 infla a imagem em ~33%.
+// Defina NEXT_PUBLIC_MAX_UPLOAD_MB=3 nesses ambientes para redimensionar antes do envio.
+const configuredMaxMb = Number(process.env.NEXT_PUBLIC_MAX_UPLOAD_MB);
+export const MAX_UPLOAD_BYTES =
+  (Number.isFinite(configuredMaxMb) && configuredMaxMb > 0 ? configuredMaxMb : 7) * 1024 * 1024;
 export const ACCEPTED_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 export interface LoadedImage {

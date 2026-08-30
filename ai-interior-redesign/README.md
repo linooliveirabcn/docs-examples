@@ -80,6 +80,40 @@ tamanho físico (cm) e DPI — a app calcula os pixels finais, grava a
 densidade nos metadados com `sharp` e exporta PNG ou JPG (q95, sRGB),
 mostrando dimensões em px e tamanho de impressão em cm antes do download.
 
+## Publicando na web (Vercel)
+
+A aplicação vive em uma subpasta deste repositório, então há um ajuste
+importante na configuração:
+
+1. Em [vercel.com/new](https://vercel.com/new), importe este repositório.
+2. **Root Directory**: mude para `ai-interior-redesign`. Sem isso o build falha,
+   porque a raiz do repositório não é um projeto Next.js.
+3. Em **Environment Variables**, adicione `GEMINI_API_KEY` e `BFL_API_KEY`.
+4. Ainda em variáveis, para o plano gratuito adicione também:
+   - `FLUX_TIMEOUT_MS=55000` — cabe dentro do limite de 60s de execução.
+   - `NEXT_PUBLIC_MAX_UPLOAD_MB=3` — cabe dentro do limite de 4,5MB por
+     requisição (o base64 infla a imagem em ~33%).
+5. Deploy.
+
+### Limites a considerar
+
+- **Tempo de execução**: as rotas declaram `maxDuration = 60`, o teto do plano
+  gratuito. Gerações 4K e correções demoradas podem estourar; planos pagos
+  aceitam até 300s (ajuste `maxDuration` e `FLUX_TIMEOUT_MS` juntos).
+- **Tamanho da requisição**: a cena base e todas as imagens de referência vão
+  no mesmo POST. Muitas referências grandes somadas estouram o limite de 4,5MB
+  mesmo com cada uma dentro do cap individual.
+- Se esses limites incomodarem, hospede em um servidor Node comum (Railway,
+  Render, Fly.io, VPS) com `npm run build && npm start` — lá não há limite de
+  corpo nem de duração, e os padrões do código (120s, 7MB) valem integralmente.
+
+### Custos
+
+Ambas as APIs são pagas por imagem gerada. Consulte os preços atuais em
+[ai.google.dev/pricing](https://ai.google.dev/pricing) e [bfl.ai](https://bfl.ai)
+antes de deixar a aplicação aberta ao público — não há autenticação nem limite
+de uso embutidos, então qualquer visitante consome suas chaves.
+
 ## Notas de implementação
 
 - Erros de API retornam mensagens legíveis; falhas de rede (não erros de

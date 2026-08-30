@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { callFluxFill } from "@/lib/flux";
 
 export const runtime = "nodejs";
-export const maxDuration = 130;
+// 60s é o teto do plano gratuito da Vercel; planos pagos aceitam até 300.
+// Ajuste FLUX_TIMEOUT_MS para caber com folga dentro deste limite (ver .env.example).
+export const maxDuration = 60;
 
 interface InpaintRequestBody {
   image: string;
