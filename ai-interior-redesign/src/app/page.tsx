@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { v4 as uuidv4 } from "uuid";
 
@@ -13,7 +14,7 @@ import StatusBanner from "@/components/StatusBanner";
 
 import { initialSessionState, sessionReducer } from "@/lib/sessionReducer";
 import { loadSession, saveSession } from "@/lib/storage";
-import { postJson } from "@/lib/fetchClient";
+import { SessionExpiredError, postJson } from "@/lib/fetchClient";
 import { dataUrlToBase64, getImageDimensions, prepareImageFile } from "@/lib/imageUtils";
 import { rasterizeHighlightedImage, rasterizeMask } from "@/lib/maskUtils";
 import {
@@ -51,6 +52,7 @@ function countLabelsStartingWith(versions: Version[], prefix: string): number {
 }
 
 export default function Home() {
+  const router = useRouter();
   const [state, dispatch] = useReducer(sessionReducer, initialSessionState);
   const hydratedRef = useRef(false);
 
@@ -105,6 +107,20 @@ export default function Home() {
   }, []);
 
   const currentVersion: Version | undefined = state.versions[state.currentIndex];
+
+  /**
+   * Sessão expirada tira o usuário da tela; qualquer outro erro vira mensagem
+   * legível no topo. O trabalho já foi salvo antes da chamada, então nada se perde.
+   */
+  const reportError = (err: unknown, fallback: string) => {
+    if (err instanceof SessionExpiredError) {
+      saveSession(state);
+      router.replace("/login");
+      router.refresh();
+      return;
+    }
+    setError(err instanceof Error ? err.message : fallback);
+  };
 
   const startLoading = (message: string) => {
     setError(null);
@@ -219,7 +235,7 @@ export default function Home() {
         },
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erro desconhecido ao gerar o redesenho.");
+      reportError(err, "Erro desconhecido ao gerar o redesenho.");
     } finally {
       stopLoading();
     }
@@ -291,7 +307,7 @@ export default function Home() {
       setPendingShape(null);
       setPendingAnchor(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erro desconhecido ao aplicar a correção.");
+      reportError(err, "Erro desconhecido ao aplicar a correção.");
     } finally {
       stopLoading();
     }
@@ -343,7 +359,7 @@ export default function Home() {
         },
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erro desconhecido ao renderizar em alta resolução.");
+      reportError(err, "Erro desconhecido ao renderizar em alta resolução.");
     } finally {
       setIsRenderingHighRes(false);
     }
@@ -365,10 +381,22 @@ export default function Home() {
       const ext = opts.format === "jpeg" ? "jpg" : "png";
       downloadBase64File(resp.image, resp.mimeType, `redesign-interior-${Date.now()}.${ext}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erro desconhecido ao exportar o arquivo.");
+      reportError(err, "Erro desconhecido ao exportar o arquivo.");
     } finally {
       setIsExporting(false);
     }
+  }
+
+  async function handleLogout() {
+    // O trabalho fica salvo no localStorage e volta quando o usuário logar de novo.
+    saveSession(state);
+    try {
+      await fetch("/api/logout", { method: "POST" });
+    } catch {
+      // Mesmo sem resposta do servidor, leva o usuário para a tela de login.
+    }
+    router.replace("/login");
+    router.refresh();
   }
 
   const canGenerate = useMemo(() => !!currentVersion && !loading, [currentVersion, loading]);
@@ -410,6 +438,7 @@ export default function Home() {
             canExport={canExport}
             onOpenExport={() => setExportOpen(true)}
             onCloseMobilePanel={() => setPanelOpen(false)}
+            onLogout={handleLogout}
           />
         </div>
 

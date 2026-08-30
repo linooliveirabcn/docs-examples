@@ -38,6 +38,33 @@ cena com o Gemini ("Nano Banana Pro") e correções pontuais por marcação
 
 3. Abra [http://localhost:3000](http://localhost:3000).
 
+## Acesso (login e senha)
+
+Toda a aplicação exige sessão — inclusive as rotas de API, que é onde as chaves
+pagas são gastas. Sem login, `/api/generate` e as demais respondem 401, então
+não adianta chamá-las direto.
+
+- **Usuários** ficam em `APP_USERS`, no formato `usuario:senha`, separados por
+  vírgula. Não há banco de dados: para adicionar ou remover alguém, edite a
+  variável de ambiente e faça um novo deploy.
+- **Sessão** é um cookie `HttpOnly` assinado com HMAC-SHA256 (`AUTH_SECRET`),
+  válido por 12 horas. Como é assinado, um cookie forjado ou expirado é
+  rejeitado sem precisar guardar estado no servidor.
+- Se a sessão expirar durante o uso, o trabalho em andamento é salvo no
+  `localStorage` antes do redirecionamento e volta assim que o usuário logar.
+
+**Limitações conscientes desse modelo**, para você decidir se bastam:
+
+- As senhas ficam em texto puro na variável de ambiente. Quem consegue lê-las
+  já teria acesso às chaves de API, que valem mais — mas por isso mesmo **use
+  uma senha exclusiva desta aplicação**, nunca uma que você reutiliza.
+- Não há cadastro, recuperação de senha nem confirmação por e-mail.
+- Há apenas um atraso de 0,6s a cada tentativa errada. Isso encarece ataques de
+  força bruta, mas **não é um limitador de taxa de verdade** — em ambiente
+  serverless, um contador em memória não funciona entre instâncias. Se a
+  aplicação for ficar exposta e movimentada, vale colocar um serviço de rate
+  limiting na frente.
+
 ## Fluxo da aplicação
 
 Tela única: painel de controles à esquerda (380px) e canvas à direita.
@@ -100,7 +127,9 @@ importante na configuração:
 1. Em [vercel.com/new](https://vercel.com/new), importe este repositório.
 2. **Root Directory**: mude para `ai-interior-redesign`. Sem isso o build falha,
    porque a raiz do repositório não é um projeto Next.js.
-3. Em **Environment Variables**, adicione `GEMINI_API_KEY` e `BFL_API_KEY`.
+3. Em **Environment Variables**, adicione `GEMINI_API_KEY`, `BFL_API_KEY`,
+   `APP_USERS` (ex.: `lino:MinhaSenha123`) e `AUTH_SECRET`
+   (gere com `openssl rand -base64 32`).
 4. Ainda em variáveis, para o plano gratuito adicione também:
    - `FLUX_TIMEOUT_MS=55000` — cabe dentro do limite de 60s de execução.
    - `NEXT_PUBLIC_MAX_UPLOAD_MB=3` — cabe dentro do limite de 4,5MB por
@@ -122,9 +151,10 @@ importante na configuração:
 ### Custos
 
 Ambas as APIs são pagas por imagem gerada. Consulte os preços atuais em
-[ai.google.dev/pricing](https://ai.google.dev/pricing) e [bfl.ai](https://bfl.ai)
-antes de deixar a aplicação aberta ao público — não há autenticação nem limite
-de uso embutidos, então qualquer visitante consome suas chaves.
+[ai.google.dev/pricing](https://ai.google.dev/pricing) e [bfl.ai](https://bfl.ai).
+O login impede que estranhos consumam suas chaves, mas **não há limite de uso
+por usuário**: quem tem a senha pode gerar quantas imagens quiser. Mantenha um
+alerta de orçamento na conta do Google.
 
 ## Notas de implementação
 

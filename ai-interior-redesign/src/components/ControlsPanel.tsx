@@ -35,6 +35,8 @@ interface ControlsPanelProps {
 
   /** Fecha a gaveta de controles no celular; ignorado no desktop. */
   onCloseMobilePanel: () => void;
+
+  onLogout: () => void;
 }
 
 export default function ControlsPanel(props: ControlsPanelProps) {
@@ -148,6 +150,14 @@ export default function ControlsPanel(props: ControlsPanelProps) {
           className="w-full rounded-md border border-neutral-900 px-3 py-2 text-sm font-medium text-neutral-900 transition-colors hover:bg-neutral-900 hover:text-white disabled:cursor-not-allowed disabled:border-neutral-300 disabled:text-neutral-400 disabled:hover:bg-transparent"
         >
           Renderizar em alta resolução
+        </button>
+
+        <button
+          type="button"
+          onClick={props.onLogout}
+          className="w-full rounded-md px-3 py-2 text-xs font-medium text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800"
+        >
+          Sair da conta
         </button>
       </section>
     </aside>

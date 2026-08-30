@@ -1,5 +1,13 @@
 "use client";
 
+/** Lançado quando o servidor recusa a requisição por falta de sessão válida. */
+export class SessionExpiredError extends Error {
+  constructor() {
+    super("Sua sessão expirou. Faça login novamente para continuar.");
+    this.name = "SessionExpiredError";
+  }
+}
+
 /**
  * POST JSON com retry automático (até 2 tentativas extras) apenas em falhas de rede
  * (fetch rejeitado). Erros de aplicação (status HTTP != 2xx) não são reexecutados —
@@ -24,6 +32,12 @@ export async function postJson<T>(url: string, body: unknown): Promise<T> {
       }
       await new Promise((r) => setTimeout(r, attempt * 600));
       continue;
+    }
+
+    // Sessão expirada no meio do uso. Quem chama decide como navegar — uma lib
+    // de rede não deve mexer na navegação.
+    if (response.status === 401) {
+      throw new SessionExpiredError();
     }
 
     if (!response.ok) {
